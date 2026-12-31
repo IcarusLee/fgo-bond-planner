@@ -59,8 +59,14 @@ node build.mjs
 
 输出文件为 `dist/FGO-Bond-Planner.html`。测试使用虚构数据和模拟接口，无需真实账号。
 
+## 致谢
+
+感谢原作者 [pikaball](https://github.com/pikaball) 开源 [《FGO 最优羁绊组队求解器》](https://github.com/pikaball/fgo-calc)。本项目沿用了原作的羁绊组队求解思路，并在此基础上增加了本地导入、周回换队规划和单文件离线版。
+
+感谢 [Chaldea（迦勒底）](https://chaldea.center/) 团队长期维护从者资料和用户备份功能。有了这些工作，御主可以直接导入已有的从者名单和羁绊记录，省去逐个录入的麻烦。
+
 ## 来源与许可
 
-本项目基于 [pikaball/fgo-calc](https://github.com/pikaball/fgo-calc) 修改，增加本地导入、周回规划和单文件构建。代码采用 [GPL-3.0](LICENSE)。图鉴与资源参考 [Atlas Academy](https://atlasacademy.io/)。[Pico CSS](vendor/pico.LICENSE) 与 [Lucide](vendor/lucide.LICENSE) 的许可随源码及 HTML 分发。
+代码采用 [GPL-3.0](LICENSE)。图鉴与资源参考 [Atlas Academy](https://atlasacademy.io/)。[Pico CSS](vendor/pico.LICENSE) 与 [Lucide](vendor/lucide.LICENSE) 的许可随源码及 HTML 分发。
 
 这是非官方玩家工具，与游戏运营方及 Chaldea 无隶属关系。Fate/Grand Order 的角色、图像和商标归各自权利人所有，代码许可不涵盖这些素材。

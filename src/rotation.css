@@ -1,0 +1,129 @@
+#rotation {
+    --line:var(--pico-muted-border-color,#d8e0ea);
+    --accent:var(--pico-primary,#0172ad);
+    --tint:color-mix(in srgb,var(--accent) 7%,transparent);
+    --sub:var(--pico-muted-color,#52627a);
+    border:1px solid var(--line);
+    border-top:4px solid var(--accent);
+    border-radius:1rem;
+    padding:clamp(.85rem,2vw,1.4rem);
+    font-size:1rem;
+    line-height:1.45;
+    overflow-wrap:anywhere;
+}
+#rotation :is(h2,h3,details,summary,form,label,input,button) {margin:0}
+#rotation h2 {font-size:1.35rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+#rotation h3 {font-size:1rem;margin-bottom:.55rem}
+.rot-head,.rot-form,#rotation-actions,.rot-group,.rot-equipment,.rot-person,.rot-ce,.rot-member {
+    display:flex;align-items:center;gap:.65rem;min-width:0;
+}
+.rot-head,.rot-form,#rotation-actions,.rot-group,.rot-equipment {flex-wrap:wrap}
+.rot-head:not(:empty) {
+    position:sticky;top:0;z-index:5;padding:.5rem 0;
+    background:var(--pico-card-background-color,#fff);
+    border-bottom:1px solid var(--line);margin-bottom:.75rem;
+}
+.rot-head .rot-hint {margin-left:auto}
+#rotation-current > .rot-muted {font-size:.94rem}
+.rot-count {color:var(--accent);font-size:1.65rem;font-variant-numeric:tabular-nums}
+.rot-muted,.rot-meta,.rot-empty,.rot-hint {font-size:.9rem;color:var(--sub)}
+.rot-members {display:grid;grid-template-columns:repeat(var(--slots),minmax(0,1fr));gap:.55rem;margin:1rem 0}
+.rot-member {border:1px solid var(--line);padding:.8rem .4rem;border-radius:.7rem;text-align:center;flex-direction:column;justify-content:start}
+.rot-identity {display:grid;gap:.15rem;font-size:.94rem}
+.rot-art {display:grid;place-items:center;position:relative;flex:none;overflow:hidden;background:var(--tint);border-radius:.4rem;color:var(--accent);width:3.2rem;aspect-ratio:1/1.08}
+.rot-member .rot-art {width:clamp(4rem,6vw,5.2rem)}
+.rot-art img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rot-gain,.rot-tag {font-size:.875rem}
+.rot-gain {font-variant-numeric:tabular-nums}
+.rot-tag {color:var(--accent);font-weight:700}
+.rot-due {border-color:var(--accent);background:var(--tint)}
+.rot-equipment {gap:.65rem 1.25rem;font-size:.9rem}
+.rot-ce {font-size:.875rem;gap:.4rem}
+.rot-ce .rot-art {width:2.1rem;aspect-ratio:.83}
+.rot-group {gap:.4rem .9rem}
+.rot-group b,.rot-pair b {color:var(--sub);font-weight:600;font-size:.875rem}
+.rot-estimate {font-size:.9rem;color:var(--sub);margin-top:.85rem}
+#rotation-preview:not(:empty),#rotation .rot-previous {background:var(--tint);margin-top:.9rem;border-radius:.65rem;padding:.8rem 1rem}
+#rotation .rot-previous[open] summary {margin-bottom:.65rem}
+.rot-changes {display:grid;gap:.55rem}
+.rot-pair {display:grid;grid-template-columns:6rem 1fr 1.8rem 1fr;align-items:center;gap:.55rem}
+.rot-arrow {font-size:1.2rem;color:var(--accent)}
+#rotation-actions {margin-top:1rem}
+
+#rotation :is(button,.rot-file) {width:auto;padding:.5rem .9rem;font-size:.94rem;min-height:2.65rem;cursor:pointer}
+#rotation .rot-next {padding:.6rem 2.5rem;font-size:1.05rem;font-weight:700}
+#rotation .rot-option,#rotation .rot-file {background:transparent;color:var(--accent);border:1px solid var(--line);border-radius:.55rem}
+#rotation .rot-option:hover,#rotation .rot-file:hover {background:var(--tint)}
+#rotation-actions a,#rotation summary,.rot-form {font-size:.9rem}
+#rotation .rot-repair {margin-top:1rem;border-top:1px solid var(--line);padding-top:.8rem}
+#rotation .rot-form {margin-top:.8rem}
+#rotation .rot-form label {display:flex;align-items:center;gap:.4rem}
+#rotation input[type=number] {width:7rem;padding:.5rem;height:auto}
+@media(max-width:950px) {
+    .rot-members {grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
+    .rot-member {text-align:left;flex-direction:row;padding:.6rem}
+    .rot-member .rot-art {width:3.7rem}
+
+}
+@media(max-width:650px) {
+    .rotation-enabled .calculation-bar {position:static;box-shadow:none}
+    #rotation {padding:.8rem}
+    .rot-head {gap:.25rem}
+    .rot-members {gap:.45rem}
+    .rot-group {display:grid;grid-template-columns:1fr 1fr;width:100%}
+    .rot-group b,.rot-pair b {grid-column:1/-1}
+    .rot-pair {grid-template-columns:1fr 1.1rem 1fr;gap:.35rem}
+    .rot-pair :is(.rot-person,.rot-ce) {flex-direction:column;align-items:start;gap:.25rem}
+    .rot-pair .rot-art {width:3rem}
+    #rotation-preview:not(:empty),#rotation .rot-previous {padding:.65rem}
+    #rotation-actions {gap:.55rem}
+    .rot-head .rot-hint {display:none}
+    .rot-head {justify-content:space-between}
+    #rotation .rot-head h2 {font-size:1.06rem;gap:.5rem}
+    .rot-count {font-size:1.22rem}
+    #rotation-actions a {width:100%}
+    #rotation .rot-next {padding:.55rem 1rem}
+}
+#results-container .other-results {font-size:1.06rem;margin:1.25rem 0 .7rem}
+#results-container:not(:has(#results-list > *)) .other-results {display:none}
+#rotation {margin:0 0 1rem;background:var(--pico-card-background-color)}
+.capture-controls {margin:1rem 0;padding:.8rem;border-radius:.7rem;background:var(--pico-code-background-color)}
+#capture-status,.rot-policy {font-size:.9rem;margin-top:.65rem;color:var(--pico-muted-color)}
+.capture-controls button {font-size:.9rem}
+#rotation .rot-head button[disabled] {opacity:.8}
+@media(max-width:650px) {#results-container {padding:.55rem}}
+
+.rot-navigation {margin-left:auto;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+#rotation .rot-navigation button {white-space:nowrap}
+#rotation .rot-navigation button:disabled {opacity:.5;cursor:default}
+@media(max-width:650px) {
+    #rotation .rot-navigation:has(button:nth-child(3)) {width:100%;justify-content:space-between}
+    #rotation .rot-navigation button {padding:.48rem .68rem;font-size:.92rem}
+}
+@media(max-width:390px) {
+    #rotation .rot-navigation {width:100%;justify-content:flex-end;gap:.35rem}
+    #rotation .rot-navigation button {padding:.46rem .55rem}
+}
+
+.rot-rules {display:flex;flex-wrap:wrap;justify-content:center;gap:.35rem;margin-top:auto}
+#rotation .rot-rules button {padding:.32rem .42rem;font-size:.85rem;min-height:2.15rem;white-space:nowrap}
+#rotation .rot-rules button:last-child {color:var(--pico-color)}
+@media(max-width:950px) {
+    .rot-member {display:grid;grid-template-columns:auto 1fr;gap:.45rem .65rem}
+    .rot-member .rot-art {grid-row:span 2}
+    .rot-rules {justify-content:start}
+}
+@media(max-width:650px) {
+    #rotation .rot-navigation:has(button:nth-child(4)) {display:grid;grid-template-columns:1fr 1fr;gap:.35rem}
+    #rotation .rot-navigation:has(button:nth-child(4)) button {width:100%}
+    #rotation .rot-navigation button {padding:.45rem .42rem;font-size:.85rem}
+}
+
+#mandatory-section {scroll-margin-top:1rem}
+.slot-summary,.rot-composition {font-size:.94rem;font-variant-numeric:tabular-nums}
+.slot-summary {margin:.3rem 0 .6rem;color:var(--pico-muted-color)}
+.rot-composition {display:flex;align-items:center;justify-content:space-between;gap:.35rem .8rem;flex-wrap:wrap;margin-top:.7rem}
+.rot-composition a,.rot-fixed-gain,.rot-deadline {font-size:.875rem}
+.rot-fixed-gain {color:var(--pico-muted-color);text-align:center;margin-top:.3rem}
+.rot-deadline {font-variant-numeric:tabular-nums}
+.rot-due .rot-deadline {font-weight:600}

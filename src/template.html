@@ -1,0 +1,1077 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FGO 羁绊组队计算器</title>
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; worker-src blob:; connect-src https://api.chaldea.center https://api-cn.chaldea.center; form-action 'none'; base-uri 'none'">
+    <!-- libraries -->
+    <style>
+        :root {
+            --pico-font-size: 100%;
+            --pico-border-radius: 0.75rem;
+            --avatar-size: 100px;
+            --ce-height: 110px;
+        }
+        @media (max-width: 768px) {
+            :root {
+                --avatar-size: 64px;
+                --ce-height: 88px;
+            }
+        }
+        @media (max-width: 480px) {
+            :root {
+                --avatar-size: 56px;
+                --ce-height: 78px;
+            }
+        }
+        body {
+            padding: 1rem;
+            max-width: 1400px;
+            margin: 0 auto;
+            background-color: var(--pico-background-color);
+        }
+        .app-loading {
+            position: fixed;
+            inset: 0;
+            z-index: 20000;
+            display: grid;
+            place-items: center;
+            background: color-mix(in srgb, var(--pico-background-color) 94%, transparent);
+            backdrop-filter: blur(3px);
+            transition: opacity 0.18s ease, visibility 0.18s ease;
+        }
+        .app-loading.is-leaving {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+        .app-loading-content {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            align-items: center;
+            color: var(--pico-muted-color);
+            font-size: 0.85rem;
+        }
+        .app-loading-spinner {
+            width: 2.5rem;
+            height: 2.5rem;
+            border: 3px solid var(--pico-muted-border-color);
+            border-top-color: var(--pico-primary);
+            border-radius: 50%;
+            animation: app-loading-spin 0.75s linear infinite;
+        }
+        @keyframes app-loading-spin {
+            to { transform: rotate(360deg); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .app-loading-spinner {
+                animation-duration: 1.5s;
+            }
+            .app-loading {
+                transition: none;
+            }
+        }
+        .app-title {
+            margin-bottom: 1.5rem;
+            text-align: center;
+        }
+        .app-title h1 {
+            margin-bottom: 0;
+            font-weight: 800;
+        }
+        .data-updated-at {
+            display: block;
+            margin-top: 0.35rem;
+            color: var(--pico-muted-color);
+            font-size: 0.75rem;
+        }
+        .results-header {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+        .rarity-switch {display:inline-flex;align-items:center;gap:.55rem;cursor:pointer;font-size:1rem;margin:0}
+        .rarity-switch input[role=switch] {margin:0}
+        #rarity-note {margin-left:.7rem;color:var(--pico-primary)}
+        #roster-section .rarity-switch {margin-bottom:.6rem}
+        #roster-section > small:last-child {display:block}
+        .grid-config {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .scenario-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: end;
+            gap: 0.75rem;
+        }
+        .scenario-toolbar label {
+            flex: 1 1 220px;
+            margin-bottom: 0;
+        }
+        .scenario-toolbar button {
+            width: auto;
+            margin-bottom: 0;
+            white-space: nowrap;
+        }
+        .card-section {
+            margin-bottom: 1.5rem;
+            box-shadow: var(--pico-card-sectionning-background-color);
+        }
+        .avatar-container {
+            position: relative;
+            cursor: pointer;
+            transition: transform 0.2s;
+            background: var(--pico-card-background-color);
+            padding: 0.5rem;
+            border-radius: var(--pico-border-radius);
+            border: 1px solid transparent;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100%;
+            width: 100%;
+            min-width: 0;
+        }
+        .avatar-container:hover {
+            transform: translateY(-2px);
+            border-color: var(--pico-primary);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .modal-grid .avatar-container.is-selected {
+            border-color: var(--pico-primary);
+            background: color-mix(in srgb, var(--pico-primary) 10%, var(--pico-card-background-color));
+            box-shadow: 0 0 0 2px color-mix(in srgb, var(--pico-primary) 24%, transparent);
+        }
+        .picker-check {
+            position: absolute;
+            top: 0.35rem;
+            right: 0.35rem;
+            display: grid;
+            width: 1.35rem;
+            height: 1.35rem;
+            place-items: center;
+            border: 1px solid var(--pico-muted-border-color);
+            border-radius: 50%;
+            background: var(--pico-card-background-color);
+            color: transparent;
+            pointer-events: none;
+        }
+        .avatar-container.is-selected .picker-check {
+            border-color: var(--pico-primary);
+            background: var(--pico-primary);
+            color: var(--pico-primary-inverse);
+        }
+        .picker-check svg {
+            width: 0.9rem;
+            height: 0.9rem;
+            stroke-width: 3;
+        }
+        .avatar-container img {
+            width: var(--avatar-size);
+            height: var(--avatar-size);
+            border-radius: calc(var(--pico-border-radius) - 0.25rem);
+            display: block;
+            background: #eee;
+            object-fit: cover;
+        }
+        .avatar-container img.ce-img {
+            height: var(--ce-height);
+            object-fit: contain;
+            background: #222;
+        }
+        .avatar-container .name {
+            font-size: 0.75rem;
+            text-align: center;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            margin-top: 0.5rem;
+            line-height: 1.2;
+            color: var(--pico-color);
+            word-break: break-all;
+            width: 100%;
+        }
+        .avatar-container .contribution {
+            font-size: 0.7rem;
+            text-align: center;
+            color: var(--pico-primary);
+            font-weight: bold;
+            margin-top: 2px;
+        }
+        .avatar-container .remove-btn {
+            position: absolute;
+            top: -8px;
+            right: -8px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background-color: #f44336;
+            color: white;
+            border: 2px solid white;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            z-index: 20;
+            transition: background-color 0.2s, transform 0.2s;
+        }
+        .avatar-container .remove-btn:hover {
+            background-color: #d32f2f;
+            transform: scale(1.15);
+        }
+        .selection-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(calc(var(--avatar-size) + 20px), 1fr));
+            gap: 1rem;
+            margin-top: 0.5rem;
+            min-height: 120px;
+            padding: 1rem;
+            background: var(--pico-card-sectionning-background-color);
+            border-radius: var(--pico-border-radius);
+            border: 1px solid var(--pico-border-color);
+        }
+        .team-result {
+            border: 1px solid var(--pico-border-color);
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border-radius: var(--pico-border-radius);
+            background: var(--pico-card-background-color);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(calc(var(--avatar-size) + 60px), 1fr));
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+        .result-item-wrapper {
+            display: flex;
+            align-items: flex-start;
+            justify-content: center;
+        }
+        .result-item-wrapper .avatar-container {
+            width: auto;
+            flex-grow: 0;
+        }
+        .team-section-title {
+            font-size: 0.75rem;
+            font-weight: bold;
+            color: var(--pico-muted-color);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05rem;
+            border-left: 3px solid var(--pico-primary);
+            padding-left: 8px;
+        }
+        #servant-info article {width:min(21rem,92vw);padding:1.2rem;border-radius:1rem}
+        #servant-info header {margin:0 0 1rem;padding:0 0 .85rem;background:transparent;font-size:1.2rem;overflow-wrap:anywhere}
+        #servant-info .close {float:right;margin:0 0 0 .8rem}
+        #servant-info dl {display:flex;gap:1rem;margin:0}
+        #servant-info dl div {flex:1;min-width:0}
+        #servant-info dl div + div {border-left:1px solid var(--pico-muted-border-color);padding-left:1rem}
+        #servant-info dt {color:var(--pico-muted-color);font-size:.9rem}
+        #servant-info dd {font-weight:600;margin:.2rem 0 0;overflow-wrap:anywhere}
+        #servant-info-stars {color:light-dark(#99600c,#ffd27a)}
+        .servant-portrait {cursor:pointer}
+        .servant-portrait:is(:hover,:focus-visible) {outline:2px solid var(--pico-primary);outline-offset:2px}
+        .avatar-container .choose-servant {font-size:.875rem;padding:.3rem .2rem;width:100%;margin:auto 0 0}
+        .modal-grid .avatar-container:has(.choose-servant) {gap:.35rem}
+        #modal-grid:has(.choose-servant) {grid-template-columns:repeat(auto-fill,minmax(6.7rem,1fr));gap:.55rem}
+        .modal-grid .avatar-container:has(.choose-servant) .picker-check {pointer-events:auto}
+        .modal-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(calc(var(--avatar-size) + 20px), 1fr));
+            gap: 1rem;
+            max-height: 50vh;
+            overflow-y: auto;
+            padding: 0.5rem;
+        }
+        #svt-diff-modal article {
+            max-width: 900px;
+            width: 92%;
+        }
+        #svt-diff-modal-grid {
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            align-items: stretch;
+        }
+        #svt-diff-modal-grid .avatar-container {
+            justify-content: flex-start;
+        }
+        .svt-trait-diff {
+            width: 100%;
+            margin-top: 0.55rem;
+            padding-top: 0.5rem;
+            border-top: 1px solid var(--pico-muted-border-color);
+            text-align: left;
+        }
+        .svt-trait-diff-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.25rem;
+            align-items: center;
+            margin-top: 0.3rem;
+        }
+        .svt-trait-diff-row:first-child {
+            margin-top: 0;
+        }
+        .svt-trait-diff-label {
+            color: var(--pico-muted-color);
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+        .svt-trait-diff-tag {
+            display: inline-block;
+            max-width: 100%;
+            padding: 0.12rem 0.35rem;
+            border: 1px solid var(--pico-muted-border-color);
+            border-radius: 4px;
+            font-size: 0.68rem;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
+        }
+        .svt-trait-diff-tag.is-added {
+            border-color: #2e7d32;
+            color: #2e7d32;
+        }
+        .svt-trait-diff-tag.is-removed {
+            border-color: #c62828;
+            color: #c62828;
+        }
+        .svt-trait-diff-empty {
+            color: var(--pico-muted-color);
+            font-size: 0.7rem;
+        }
+        .filter-container {
+            margin-bottom: 1rem;
+            padding: 0.5rem;
+            background: rgba(0,0,0,0.02);
+            border-radius: var(--pico-border-radius);
+            border: 1px solid var(--pico-muted-border-color);
+        }
+        .filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            align-items: center;
+            margin-bottom: 0.5rem;
+        }
+        .filter-group:last-child {
+            margin-bottom: 0;
+        }
+        .filter-label {
+            font-size: 0.8rem;
+            font-weight: bold;
+            margin-right: 0.5rem;
+            min-width: 60px;
+        }
+        .class-icon-btn {
+            width: 32px;
+            height: 32px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            object-fit: contain;
+        }
+        .class-icon-btn:hover {
+            transform: scale(1.1);
+        }
+        .star-filter-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.8rem;
+            margin-bottom: 0 !important;
+            cursor: pointer;
+        }
+        .star-filter-label input {
+            margin-bottom: 0;
+        }
+        .placeholder {
+            width: var(--avatar-size);
+            height: var(--avatar-size);
+            border: 2px dashed var(--pico-muted-border-color);
+            border-radius: var(--pico-border-radius);
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--pico-muted-color);
+            background: rgba(0,0,0,0.02);
+        }
+        .placeholder::after {
+            content: '?';
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        .trait-tag {
+            display: inline-flex;
+            align-items: center;
+            background: var(--pico-primary-background);
+            color: var(--pico-primary-inverse);
+            padding: 0.2rem 0.6rem;
+            border-radius: 2rem;
+            font-size: 0.75rem;
+            margin: 0.2rem;
+            border: 1px solid var(--pico-primary-border);
+        }
+        .trait-tag i {
+            margin-left: 4px;
+            cursor: pointer;
+        }
+        .event-bonus-container {
+            margin-top: 4px;
+            width: 110%;
+            min-height: 32px;
+        }
+        .history-section-title {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            margin: 0.75rem 0 0.5rem;
+            color: var(--pico-muted-color);
+            font-size: 0.8rem;
+            font-weight: bold;
+        }
+        .history-section-title:first-child {
+            margin-top: 0;
+        }
+        .history-entry {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) auto;
+            gap: 0.5rem;
+            align-items: stretch;
+            margin-bottom: 0.5rem;
+        }
+        .history-entry-open {
+            min-width: 0;
+            margin: 0;
+            padding: 0.55rem 0.75rem;
+            text-align: left;
+        }
+        .history-entry-main {
+            position: relative;
+            min-width: 0;
+        }
+        .history-entry-name,
+        .history-entry-time {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .history-entry-name {
+            font-weight: bold;
+        }
+        .history-entry-name-input {
+            width: 100%;
+            height: 2.25rem;
+            margin: 0;
+            padding: 0.35rem 0.55rem;
+            font-weight: bold;
+        }
+        .history-entry-time {
+            margin-top: 0.15rem;
+            color: var(--pico-muted-color);
+            font-size: 0.75rem;
+        }
+        .history-entry-actions {
+            display: flex;
+            gap: 0.35rem;
+        }
+        .history-entry-actions button {
+            width: 2.5rem;
+            height: 100%;
+            min-height: 2.5rem;
+            margin: 0;
+            padding: 0.5rem;
+        }
+        .history-entry-actions svg {
+            width: 1rem;
+            height: 1rem;
+        }
+        #flash-container {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 10000;
+            display: flex;
+            width: min(24rem, calc(100vw - 2rem));
+            flex-direction: column;
+            gap: 0.5rem;
+            pointer-events: none;
+        }
+        .flash-message {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            gap: 0.65rem;
+            align-items: center;
+            margin: 0;
+            padding: 0.75rem 0.85rem;
+            border: 1px solid var(--pico-muted-border-color);
+            border-left: 4px solid var(--pico-primary);
+            border-radius: 6px;
+            background: var(--pico-card-background-color);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+            animation: flash-enter 0.18s ease-out;
+            pointer-events: auto;
+        }
+        .flash-message[data-type="success"] {
+            border-left-color: #2e7d32;
+        }
+        .flash-message[data-type="error"] {
+            border-left-color: #c62828;
+        }
+        .flash-message > svg {
+            width: 1.1rem;
+            height: 1.1rem;
+        }
+        .flash-message span {
+            overflow-wrap: anywhere;
+            font-size: 0.88rem;
+        }
+        .flash-close {
+            width: 1.75rem;
+            height: 1.75rem;
+            margin: 0;
+            padding: 0.25rem;
+            border: 0;
+            background: transparent;
+            color: var(--pico-muted-color);
+        }
+        .flash-close svg {
+            width: 1rem;
+            height: 1rem;
+        }
+        .flash-message.is-leaving {
+            animation: flash-leave 0.16s ease-in forwards;
+        }
+        @keyframes flash-enter {
+            from { opacity: 0; transform: translateY(-0.5rem); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes flash-leave {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-0.35rem); }
+        }
+        @media (max-width: 480px) {
+            .history-entry {
+                grid-template-columns: minmax(0, 1fr);
+            }
+            .history-entry-actions button {
+                width: 2.75rem;
+                height: 2.5rem;
+            }
+            #flash-container {
+                top: 0.5rem;
+                right: 0.5rem;
+                width: calc(100vw - 1rem);
+            }
+        }
+        .event-bonus-item {
+            display: flex;
+            align-items: stretch;
+            font-size: 0.65rem;
+            background: rgba(var(--pico-primary-rgb), 0.1);
+            color: var(--pico-primary);
+            border: 1px solid rgba(var(--pico-primary-rgb), 0.2);
+            border-radius: 4px;
+            margin-bottom: 2px;
+            overflow: hidden;
+            width: 100%;
+        }
+        .event-bonus-val {
+            background: var(--pico-primary);
+            color: white;
+            padding: 0 4px;
+            font-weight: bold;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+        }
+        .event-bonus-name {
+            padding: 2px 4px;
+            white-space: normal;
+            font-size: 0.45rem;
+            line-height: 1.1;
+            flex-grow: 1;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            word-break: break-all;
+        }
+        .btn-add {
+            font-size: 0.85rem;
+            padding: 0.4rem 0.8rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .section-header {
+            display: flex;
+            justify-content: flex-start;
+            gap: 1rem;
+            align-items: center;
+            margin-bottom: 1rem;
+            border-bottom: 2px solid var(--pico-muted-border-color);
+            padding-bottom: 0.5rem;
+        }
+        .section-header h6 {
+            margin-bottom: 0;
+        }
+        .collapse-toggle {
+            appearance: none;
+            font-size: 0.95rem;
+            line-height: 1;
+            padding: 0.2rem 0.4rem;
+            min-width: 2rem;
+            height: 2rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid var(--pico-muted-border-color);
+            border-radius: var(--pico-border-radius);
+            background: transparent !important;
+            color: var(--pico-muted-color);
+            cursor: pointer;
+            transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+        }
+        .collapse-toggle:focus,
+        .collapse-toggle:active {
+            background: transparent !important;
+            box-shadow: none;
+        }
+        .collapse-toggle:hover {
+            border-color: var(--pico-primary);
+            color: var(--pico-primary);
+            background: rgba(var(--pico-primary-rgb), 0.08);
+        }
+        .collapse-toggle .triangle {
+            display: inline-block;
+            font-size: 0.9rem;
+            line-height: 1;
+            transform-origin: center;
+            transition: transform 0.2s ease;
+        }
+        .collapse-toggle.is-collapsed .triangle {
+            transform: rotate(-90deg);
+        }
+        .collapsible-panel.is-collapsed {
+            display: none;
+        }
+        .selection-grid.is-collapsed {
+            display: none;
+        }
+        .bond15-control { display:flex; align-items:center; justify-content:center; gap:4px; font-size:0.82rem; margin:4px 0 0; flex-wrap:wrap; white-space:normal; text-align:center; cursor:pointer; }
+        .bond15-control input { margin:0; }
+        .exclude-svt-filter-group {
+            margin-top: 0.2rem;
+            margin-bottom: 0.75rem;
+            justify-content: flex-start;
+            gap: 0.35rem;
+            padding: 0 0.25rem;
+        }
+        .exclude-svt-filter-label {
+            font-size: 0.75rem;
+            color: var(--pico-muted-color);
+            margin-right: 0.25rem;
+            white-space: nowrap;
+        }
+        .exclude-filter-icon-btn {
+            width: 26px;
+            height: 26px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            object-fit: contain;
+        }
+        .exclude-filter-icon-btn:hover {
+            transform: scale(1.08);
+        }
+        .result-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            width: auto;
+            margin-left: 6px;
+            margin-top: 0.5rem;
+        }
+        .result-actions button {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            padding: 0;
+            margin: 0;
+            height: 24px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--pico-card-background-color);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-width: 1px;
+        }
+        .result-actions button i {
+            width: 14px;
+            height: 14px;
+        }
+
+        #results-container {
+            transition: all 0.5s ease-in-out;
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 0.5rem;
+            }
+            .grid-config {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        #user-status-bar { flex-wrap:wrap; }
+        .data-refresh-controls { display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
+        .data-refresh-controls button { width:auto; padding:.35rem .7rem; margin:0; font-size:.85rem; }
+        #data-refresh-status { color:var(--pico-muted-color); font-size:.8rem; }
+        @media (max-width:600px) { #user-status-bar { justify-content:flex-start !important; gap:0.5rem !important; } }
+            .roster-actions { display:flex; flex-wrap:wrap; gap:0.7rem; align-items:center; }
+        .roster-actions label, .roster-actions button { width:auto; margin:0; padding:0.5rem 0.8rem; border:1px solid var(--pico-primary); border-radius:0.4rem; cursor:pointer; }
+        #roster-modal > article { width:min(920px, 95vw); }
+        #roster-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:0.6rem; max-height:52vh; overflow:auto; }
+        .roster-card { display:flex; gap:0.6rem; align-items:center; padding:0.6rem; border:1px solid var(--pico-muted-border-color); border-radius:0.4rem; }
+        .roster-card img { width:48px; height:52px; object-fit:cover; }
+        .roster-card small { display:block; }
+        .roster-card label { font-size:0.85rem; margin:0.3rem 0 0; }
+        #roster-summary { margin:0.7rem 0; }
+        @media(max-width:600px) { #roster-grid { grid-template-columns:1fr; } .roster-actions > * { flex:1; text-align:center; } }
+
+.section-nav { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1rem; }
+        .section-nav a { padding:.5rem .8rem; border:1px solid var(--pico-muted-border-color); border-radius:.5rem; text-decoration:none; }
+        #user-status-bar { flex-wrap:wrap; }
+        .calculation-bar { display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
+        .calculation-bar button { width:auto; margin:0; }
+        .calculation-feedback { flex:1; min-width:130px; }
+        .calculation-feedback small { display:block; }
+        .result-favorite { width:auto; padding:.4rem .7rem; font-size:.85rem; }
+        .result-bond { display:block; text-align:center; font-size:.8rem; color:var(--pico-muted-color); line-height:1.4; margin-top:.25rem; }
+        html { scroll-padding-top:1rem; }
+        @media(max-width:600px) {
+            #roster-section .grid-config { grid-template-columns:1fr; }
+            body { padding-bottom:120px; }
+            .calculation-bar { position:fixed; left:0; right:0; bottom:0; z-index:50; padding:.65rem 1rem calc(.65rem + env(safe-area-inset-bottom)); margin:0!important; background:var(--pico-background-color); box-shadow:0 -3px 18px #0002; border-top:1px solid var(--pico-muted-border-color); }
+            .calculation-bar #calculate-btn { padding:.6rem .9rem; }
+            .calculation-feedback { font-size:.85rem; }
+            .section-nav { justify-content:center; }
+            .scenario-toolbar button { min-height:44px; }
+            dialog > article { max-height:90dvh; overflow:auto; }
+        }
+        .file-link {margin:1rem 0}
+        .file-link summary,.local-note,#roster-section small {font-size:.94rem}
+        .local-note {display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;color:var(--pico-muted-color)}
+        .local-note button {width:auto;font-size:.875rem;margin:0;padding:.4rem .7rem}
+        #import-dialog article {max-width:28rem}
+        #backup-form button {margin:1rem 0 0}
+        #backup-status:not(:empty) {padding-top:1rem}
+        .roster-actions button[hidden], [hidden] {display:none!important}
+        .section-nav {justify-content:center}
+    </style>
+
+</head>
+<body>
+    <div id="app-loading" class="app-loading" role="status" aria-live="polite" aria-label="正在加载数据">
+        <div class="app-loading-content">
+            <span class="app-loading-spinner" aria-hidden="true"></span>
+            <span>正在加载数据...</span>
+        </div>
+    </div>
+    <div id="flash-container" aria-live="polite" aria-atomic="true"></div>
+    <main class="container">
+        <nav class="section-nav" aria-label="页面区域">
+            <a href="#roster-section">我的从者</a><a href="#conditions-section">组队条件</a><a href="#results-container">计算结果</a>
+        </nav>
+        <div class="app-title">
+            <h1><i data-lucide="calculator"></i> FGO 羁绊组队计算器</h1>
+            <small id="data-updated-at" class="data-updated-at" hidden></small>
+        </div>
+
+        <article class="card-section" id="roster-section">
+            <header>导入从者</header>
+            <p id="welcome">选择一种方式导入名单。默认只轮换羁绊低于 9 级的自有从者。</p>
+            <div class="roster-actions">
+                <button type="button" id="open-backup">登录 Chaldea 导入</button>
+                <button type="button" id="direct-file" class="outline">直接导入文件</button>
+                <input id="roster-file" type="file" hidden>
+                <button type="button" class="outline secondary" id="roster-manage" hidden>查看名单</button>
+            </div>
+            <small>支持完整抓包 JSON、Base64 文本和 Chaldea 用户备份 JSON / GZIP。文件仅在本机解析。</small>
+            <details class="file-link"><summary>持续读取本机抓包</summary>
+            <div class="capture-controls">
+                <div class="roster-actions">
+                    <button type="button" id="capture-file" class="outline">关联抓包文件</button>
+                    <button type="button" id="capture-folder" class="outline secondary">关联抓包文件夹</button>
+                    <button type="button" id="capture-grant" hidden>允许读取</button>
+                    <button type="button" id="capture-stop" class="outline secondary" hidden>取消关联</button>
+                </div>
+                <div id="capture-status" role="status">关联后，打开页面时自动检查，之后点「更新当前情况」读取最新抓包。原始文件只在本机解析。</div>
+            </div>
+            </details>
+            <p id="roster-summary" role="status">尚未导入账号从者</p>
+            <div class="grid-config">
+                <label>组队从者范围<select id="servant-pool"><option value="all">全部从者</option><option value="owned" selected>已有＋手动额外从者</option></select></label>
+                <label>羁绊条件<select id="bond-filter"><option value="none">不限制羁绊</option><option value="below9" selected>羁绊低于 9 级</option><option value="notFull">未达到当前羁绊上限</option></select></label>
+            </div>
+            <label class="rarity-switch"><input id="no-five-star" type="checkbox" role="switch">自动补位不用五星</label>
+            <small id="rarity-note" hidden>必选从者和固定打手照常上场，礼装不受影响。</small>
+            <small>羁绊条件只筛选非必选从者，必选从者仍遵守从者范围。抓包在浏览器中解析，仅保存组队所需的从者和羁绊数据。当前上限考虑已解锁的羁绊等级；普通计算保留羁绊未知的从者，自动周回只轮换有羁绊记录的从者。</small>
+        </article>
+        <dialog id="import-dialog" aria-labelledby="import-title"><article>
+            <header><button type="button" class="close" aria-label="关闭" id="close-backup"></button><strong id="import-title">从 Chaldea 导入</strong></header>
+            <form id="backup-form" autocomplete="off">
+                <p>先在 Chaldea 应用中上传云备份。登录后只读取最新一份备份。</p>
+                <label>服务器<select id="endpoint"><option value="global">国际线路 · api.chaldea.center</option><option value="cn">国内线路 · api-cn.chaldea.center</option></select></label>
+                <label>Chaldea 用户名<input id="account" required autocomplete="off"></label>
+                <label>Chaldea 密码<input id="secret" type="password" required autocomplete="off"></label>
+                <small>请勿输入游戏密码。登录信息直接发送至所选 Chaldea 接口，计算器不保存密码或令牌。</small>
+                <button type="submit" id="obtain">登录并获取备份</button>
+            </form>
+            <div id="choose-account" hidden><label>选择游戏账号<select id="account-list"></select></label><button type="button" id="preview-account">核对名单</button></div>
+            <div role="status" id="backup-status"></div>
+        </article></dialog>
+        <dialog id="roster-modal">
+            <article>
+                <header><strong id="roster-modal-title">可组队从者名单</strong><button type="button" class="close" aria-label="关闭从者名单" onclick="document.getElementById('roster-modal').close()"></button></header>
+                <p id="roster-preview-summary" role="status"></p>
+                <div class="grid-config">
+                    <label>搜索<input id="roster-search" type="search" placeholder="从者名称"></label>
+                    <label>职阶<select id="roster-class"><option value="">全部职阶</option></select></label>
+                    <label>显示<select id="roster-view"><option value="all">全部从者</option><option value="owned">当前持有</option><option value="eligible">当前可组队</option><option value="extras">手动额外</option></select></label>
+                </div>
+                <div id="roster-grid"></div>
+                <footer><button type="button" id="roster-confirm" hidden>确认导入</button><button type="button" class="secondary" onclick="document.getElementById('roster-modal').close()">关闭</button></footer>
+            </article>
+        </dialog>
+        <article class="card-section" id="conditions-section">
+            <header><i data-lucide="settings-2" style="width: 20px; vertical-align: middle; margin-right: 8px;"></i> 限制条件</header>
+            <div class="grid-config">
+                <label>
+                    Cost 上限
+                    <input type="number" id="cost-limit" value="116">
+                </label>
+                <label>
+                    自有从者数量（含必选）
+                    <input type="number" id="svt-limit" value="5" max="6" min="1">
+                </label>
+                <label>
+                    礼装数量
+                    <input type="number" id="ce-limit" value="5" max="6" min="1">
+                </label>
+                <label>
+                    助战礼装数量
+                    <input type="number" id="support-limit" value="1" max="2" min="0">
+                </label>
+                <label>
+                    基础羁绊
+                    <input type="number" id="base-bond" value="1000">
+                </label>
+                <label>
+                    服务器
+                    <select id="server-select">
+                        <option value="JP">JP (日服)</option>
+                        <option value="CN">CN (国服)</option>
+                    </select>
+                </label>
+            </div>
+
+            <label>
+                前排羁绊加成
+                <select id="front-mode">
+                    <option value="supportFront" selected>助战在前排 · 自有前排 2 位 +24%，后排 +4%</option>
+                    <option value="supportBack">助战在后排或无助战 · 自有前排 3 位 +20%</option>
+                    <option value="off">不计算前排加成（旧算法对照）</option>
+                </select>
+            </label>
+            <label style="margin-bottom: 0.5rem;">
+                <input type="checkbox" id="front-lock"> 必选从者全部锁定在自有前排
+            </label>
+            <label style="margin-bottom: 0.5rem;">
+                <input type="checkbox" id="enable-event-bonus" onchange="toggleEventSelection()">
+                计算活动羁绊加成
+            </label>
+
+            <details id="event-selection-details" style="display: none; margin-bottom: 1.5rem;">
+                <summary style="font-size: 0.8rem;">选择计算的活动</summary>
+                <div id="event-checkboxes-container" style="display: grid; grid-template-columns: 1fr; gap: 0.5rem; padding: 0.5rem; background: rgba(0,0,0,0.02); border-radius: var(--pico-border-radius); border: 1px solid var(--pico-muted-border-color);">
+                    <!-- 动态生成复选框 -->
+                </div>
+            </details>
+
+            <div class="section-header">
+                <h6><i data-lucide="filter" style="width: 16px; vertical-align: middle;"></i> 职阶筛选（戴冠战）</h6>
+            </div>
+            <div id="main-class-filters" class="filter-group" style="margin-bottom: 1.5rem; justify-content: center; gap: 8px;">
+                <!-- 职阶图标将在这里动态生成 -->
+            </div>
+
+            <div class="grid">
+                <div id="mandatory-section">
+                    <div class="section-header">
+                        <button type="button" class="collapse-toggle" data-collapse-key="includeSvt" aria-controls="include-svt-list" aria-expanded="true" title="收起必选从者" aria-label="收起必选从者">
+                            <span class="triangle">▼</span>
+                        </button>
+                        <h6>必选从者</h6>
+                        <button class="outline btn-add" onclick="openModal('svt', 'include')"><i data-lucide="user-plus"></i> 添加</button>
+                    </div>
+                    <p id="slot-summary" class="slot-summary" role="status"></p>
+                    <div class="selection-grid" id="include-svt-list"></div>
+                    <p hidden id="bond15-help" style="font-size:0.85rem;margin:0.5rem 0;">勾选「15绊 +25%」：自身收益为0，占用正常 Cost 和位置，其他自有从者加成叠加。</p>
+                    <button type="button" class="outline secondary" style="font-size:0.85rem;width:auto;" hidden id="mark-15" onclick="markImportedBond15()">识别已导入的满15绊必选从者</button>
+                </div>
+                <div>
+                    <div class="section-header">
+                        <button type="button" class="collapse-toggle" data-collapse-key="excludeSvt" aria-controls="exclude-svt-panel" aria-expanded="true" title="收起排除从者" aria-label="收起排除从者">
+                            <span class="triangle">▼</span>
+                        </button>
+                        <h6>排除从者</h6>
+                        <button class="outline btn-add" onclick="openModal('svt', 'exclude')"><i data-lucide="user-minus"></i> 添加</button>
+                    </div>
+                    <div id="exclude-svt-panel" class="collapsible-panel">
+                        <div id="exclude-svt-class-filters" class="filter-group exclude-svt-filter-group"></div>
+                        <div class="selection-grid" id="exclude-svt-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <hr>
+
+            <div class="grid">
+                <div>
+                    <div class="section-header">
+                        <button type="button" class="collapse-toggle" data-collapse-key="includeCe" aria-controls="include-ce-list" aria-expanded="true" title="收起必选礼装" aria-label="收起必选礼装">
+                            <span class="triangle">▼</span>
+                        </button>
+                        <h6>必选礼装</h6>
+                        <button class="outline btn-add" onclick="openModal('ce', 'include')"><i data-lucide="plus-square"></i> 添加</button>
+                    </div>
+                    <div class="selection-grid" id="include-ce-list"></div>
+                </div>
+                <div>
+                    <div class="section-header">
+                        <button type="button" class="collapse-toggle" data-collapse-key="excludeCe" aria-controls="exclude-ce-list" aria-expanded="true" title="收起排除礼装" aria-label="收起排除礼装">
+                            <span class="triangle">▼</span>
+                        </button>
+                        <h6>排除礼装</h6>
+                        <button class="outline btn-add" onclick="openModal('ce', 'exclude')"><i data-lucide="minus-square"></i> 添加</button>
+                    </div>
+                    <div class="selection-grid" id="exclude-ce-list"></div>
+                </div>
+            </div>
+
+            <hr>
+
+            <div class="grid">
+                <div>
+                    <div class="section-header">
+                        <h6>锁定助战礼装</h6>
+                        <button class="outline btn-add" onclick="openModal('ce', 'supportLock')"><i data-lucide="lock"></i> 添加</button>
+                    </div>
+                    <small style="display: block; margin-bottom: 0.5rem; opacity: 0.8;">最多可选 <span id="support-lock-limit-text">1</span> 个（与“助战礼装数量”一致）</small>
+                    <div class="selection-grid" id="support-lock-ce-list"></div>
+                </div>
+                <div>
+                    <div class="section-header">
+                        <h6>排除助战礼装</h6>
+                        <button class="outline btn-add" onclick="openModal('ce', 'excludeSupport')"><i data-lucide="minus-square"></i> 添加</button>
+                    </div>
+                    <div class="selection-grid" id="exclude-support-ce-list"></div>
+                </div>
+            </div>
+
+            <footer class="calculation-bar">
+                <span class="calculation-feedback" role="status"><span id="calculation-stage">准备就绪</span><small id="calculation-elapsed"></small></span>
+                <button id="cancel-calculate" type="button" class="outline secondary" onclick="cancelCalculation()" hidden>取消</button>
+                <button id="calculate-btn" onclick="calculate()" class="contrast"><i data-lucide="play" style="width: 18px; vertical-align: middle; margin-right: 8px;"></i> 开始计算</button>
+            </footer>
+        </article>
+
+        <article id="results-container" hidden>
+            <header class="results-header">计算结果
+                <label class="rarity-switch"><input id="results-no-five-star" type="checkbox" role="switch">自动补位不用五星</label>
+            </header>
+            <section id="rotation" aria-label="羁绊周回" hidden>
+            <div id="rotation-current" role="status"></div>
+            <div id="rotation-preview"></div>
+            <div id="rotation-actions"></div>
+        </section>
+            <h3 class="other-results">普通计算 · 推荐方案</h3>
+            <div id="results-list"></div>
+        </article>
+
+        <dialog id="svt-diff-modal">
+            <article>
+                <header>
+                    <a href="#close" aria-label="Close" class="close" onclick="closeSvtDiffModal()"></a>
+                    <span id="svt-diff-modal-title">选择从者形态</span>
+                </header>
+                <div id="svt-diff-modal-grid" class="modal-grid"></div>
+                <footer>
+                    <button class="secondary" onclick="closeSvtDiffModal()">取消</button>
+                </footer>
+            </article>
+        </dialog>
+
+        <footer class="local-note">名单、条件和周回进度自动保存在此浏览器。<button id="clear-local" class="outline secondary" type="button">清除本机数据</button></footer>
+    </main>
+
+    <dialog id="servant-info" aria-labelledby="servant-info-name" onclick="if (event.target === this) this.close()">
+        <article>
+            <header>
+                <button type="button" class="close" aria-label="关闭" onclick="this.closest('dialog').close()"></button>
+                <strong id="servant-info-name"></strong>
+            </header>
+            <dl>
+                <div><dt>星级</dt><dd id="servant-info-stars"></dd></div>
+                <div><dt>职阶</dt><dd id="servant-info-class"></dd></div>
+            </dl>
+        </article>
+    </dialog>
+
+    <dialog id="add-modal">
+        <article style="max-width: 800px; width: 90%;">
+            <header>
+                <a href="#close" aria-label="Close" class="close" onclick="closeModal()"></a>
+                <span id="modal-title"></span>
+            </header>
+            <input type="search" id="modal-search" placeholder="搜索名称...">
+
+            <div id="modal-filter-container" class="filter-container" style="display: none;">
+                <div class="filter-group">
+                    <span class="filter-label">星级：</span>
+                    <div id="star-filters" style="display: flex; gap: 12px; flex-wrap: wrap;">
+                        <!-- 星级过滤器将在这里动态生成 -->
+                    </div>
+                </div>
+                <div class="filter-group">
+                    <span class="filter-label">职阶：</span>
+                    <div id="class-filters" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                        <!-- 职阶过滤器将在这里动态生成 -->
+                    </div>
+                </div>
+            </div>
+
+            <div id="modal-grid" class="modal-grid"></div>
+            <footer>
+                <button class="secondary" onclick="closeModal()">关闭</button>
+            </footer>
+        </article>
+    </dialog>
+
+    <!-- application -->
+</body>
+</html>
